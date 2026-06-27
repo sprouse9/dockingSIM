@@ -1,6 +1,10 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
+
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -25,8 +29,8 @@
 // Current demo: one colored cube with an MVP matrix.
 // ------------------------------------------------------------
 
-constexpr unsigned int SCR_WIDTH  = 640;
-constexpr unsigned int SCR_HEIGHT = 480;
+constexpr unsigned int SCR_WIDTH  = 800;
+constexpr unsigned int SCR_HEIGHT = 600;
 
 struct Mesh
 {
@@ -45,6 +49,8 @@ void destroyMesh(const Mesh& mesh);
 glm::mat4 createViewMatrix();
 glm::mat4 createProjectionMatrix(GLFWwindow* window);
 void renderScene(const Shader& shader, const Mesh& cylinderMesh, const Spacecraft& ship);
+
+void renderTelemetryWindow(const Spacecraft& ship);
 
 int main()
 {
@@ -67,6 +73,20 @@ int main()
     //ship.rotation = glm::vec3(0.0f, glm::radians(25.0f), 0.0f);
 
     float lastFrame = 0.0f;
+
+    // -------------------------
+// ImGui setup
+// -------------------------
+IMGUI_CHECKVERSION();
+ImGui::CreateContext();
+
+ImGuiIO& io = ImGui::GetIO();
+(void)io;
+
+ImGui::StyleColorsDark();
+
+ImGui_ImplGlfw_InitForOpenGL(window, true);
+ImGui_ImplOpenGL3_Init("#version 150");
 
     while (!glfwWindowShouldClose(window))
     {
@@ -100,11 +120,27 @@ int main()
 
         renderScene(shader, cylinderMesh, ship);
 
+        // -------------------------
+        // ImGui
+        // -------------------------
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplGlfw_NewFrame();
+        ImGui::NewFrame();
+
+        renderTelemetryWindow(ship);
+
+        ImGui::Render();
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
     destroyMesh(cylinderMesh);
+
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
 
     glfwTerminate();
     return 0;
@@ -113,8 +149,9 @@ int main()
 Mesh createCylinderLineMesh()
 {
     constexpr int segments = 48;     // circle smoothness
-    constexpr int rings = 6;         // rings along cylinder length
-    constexpr float radius = 0.5f;
+    constexpr int rings = 4;         // rings along cylinder length
+    constexpr float frontRadius = 0.15f;
+    constexpr float backRadius  = 0.60f;
     constexpr float length = 1.5f;
     constexpr float PI = 3.14159265359f;
 
@@ -145,20 +182,22 @@ Mesh createCylinderLineMesh()
         float t = static_cast<float>(r) / static_cast<float>(rings - 1);
         float z = -halfLength + t * length;
 
+        float ringRadius = frontRadius + t * (backRadius - frontRadius);
+
         for (int i = 0; i < segments; ++i)
         {
             float a0 = 2.0f * PI * static_cast<float>(i) / static_cast<float>(segments);
             float a1 = 2.0f * PI * static_cast<float>(i + 1) / static_cast<float>(segments);
 
             glm::vec3 p0(
-                radius * std::cos(a0),
-                radius * std::sin(a0),
+                ringRadius * std::cos(a0),
+                ringRadius * std::sin(a0),
                 z
             );
 
             glm::vec3 p1(
-                radius * std::cos(a1),
-                radius * std::sin(a1),
+                ringRadius * std::cos(a1),
+                ringRadius * std::sin(a1),
                 z
             );
 
@@ -174,11 +213,14 @@ Mesh createCylinderLineMesh()
     {
         float angle = 2.0f * PI * static_cast<float>(i) / static_cast<float>(segments);
 
-        float x = radius * std::cos(angle);
-        float y = radius * std::sin(angle);
+        float frontX = frontRadius * std::cos(angle);
+        float frontY = frontRadius * std::sin(angle);
 
-        glm::vec3 front(x, y, -halfLength);
-        glm::vec3 back (x, y,  halfLength);
+        float backX = backRadius * std::cos(angle);
+        float backY = backRadius * std::sin(angle);
+
+        glm::vec3 front(frontX, frontY, -halfLength);
+        glm::vec3 back (backX,  backY,   halfLength);
 
         addLine(front, back);
     }
@@ -261,9 +303,11 @@ void renderScene(const Shader& shader, const Mesh& cylinderMesh, const Spacecraf
     //     glm::vec3(0.3f, 1.0f, 0.0f)
     // );
 
-    // model = glm::rotate(model,   glm::radians(25.0f),   glm::vec3(0.3f, 1.0f, 0.0f) );
 
     glm::mat4 model = glm::mat4(1.0f);
+
+    model = glm::rotate(model,   glm::radians(-60.0f),   glm::vec3(0.3f, 1.0f, 0.0f) );
+
 
     model = glm::translate(model, ship.position);
 
@@ -375,4 +419,36 @@ GLFWwindow* createOpenGLWindow(int width, int height, const char* title)
               << framebufferWidth << " x " << framebufferHeight << "\n";
 
     return window;
+}
+
+void renderTelemetryWindow(const Spacecraft& ship)
+{
+    float speed = glm::length(ship.velocity);
+
+    ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.35f);
+
+    ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoTitleBar |
+        ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_AlwaysAutoResize |
+        ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings;
+
+    ImGui::Begin("Telemetry", nullptr, flags);
+
+    ImGui::Text("Speed: %.3f m/s", speed);
+    ImGui::Separator();
+
+    ImGui::Text("Velocity X: %.3f", ship.velocity.x);
+    ImGui::Text("Velocity Y: %.3f", ship.velocity.y);
+    ImGui::Text("Velocity Z: %.3f", ship.velocity.z);
+
+    ImGui::Separator();
+
+    ImGui::Text("Position X: %.3f", ship.position.x);
+    ImGui::Text("Position Y: %.3f", ship.position.y);
+    ImGui::Text("Position Z: %.3f", ship.position.z);
+
+    ImGui::End();
 }
