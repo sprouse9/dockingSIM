@@ -1,3 +1,21 @@
+DockingSIM is an interactive 3D spacecraft docking simulator developed using 
+- Linux
+- C++
+- OpenGL
+- GLFW
+- GLM
+- Dear ImGui
+
+The project explores real-time 3D rendering, spatial transformations, spacecraft maneuvering, thruster-based controls, and docking alignment. An interactive graphical interface provides control over spacecraft movement and displays simulation data in real time.
+
+This is an ongoing personal project driven by my interest in C++ programming, computer graphics, mathematics, and simulation software.
+
+Keyboard controls allow the user to maneuver a cone-shaped spacecraft as it approaches a docking station. Future development will include a 3D space station model with a circular docking port. 
+
+The simulator will support both manual and automated docking, allowing users to control spacecraft alignment and maneuvering directly or rely on automated guidance and control algorithms.
+
+<img src="images/image1.png" alt="main_image" width="800"/>
+
 Boiler Plate Code for new OpenGL projects
 
 
