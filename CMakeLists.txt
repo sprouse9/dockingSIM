@@ -1,3 +1,4 @@
+
 cmake_minimum_required(VERSION 3.20)
 
 project(dockingSIM LANGUAGES C CXX)
@@ -5,7 +6,42 @@ project(dockingSIM LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(glfw3 REQUIRED)
+include(FetchContent)
+
+# =====================================
+# GLFW - Download and compile
+# =====================================
+
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG 3.4
+)
+
+FetchContent_MakeAvailable(glfw)
+
+# =====================================
+# GLM - Download headers
+# =====================================
+
+set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    glm
+    GIT_REPOSITORY https://github.com/g-truc/glm.git
+    GIT_TAG 1.0.1
+)
+
+FetchContent_MakeAvailable(glm)
+
+# =====================================
+# GLAD - Compile existing source
+# =====================================
 
 add_library(glad STATIC
     external/glad/src/glad.c
@@ -15,13 +51,25 @@ target_include_directories(glad PUBLIC
     ${CMAKE_SOURCE_DIR}/external/glad/include
 )
 
-add_library(glm INTERFACE)
+# =====================================
+# OpenGL - Locate system library
+# =====================================
 
-target_include_directories(glm INTERFACE
-    ${CMAKE_SOURCE_DIR}/external
+find_package(OpenGL REQUIRED)
+
+# =====================================
+# ImGui - Download original commit
+# =====================================
+
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG 924f57181b4f7cdde1f11dc25d29e8bb497a90ed
 )
 
-set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/external/imgui)
+FetchContent_MakeAvailable(imgui)
+
+set(IMGUI_DIR ${imgui_SOURCE_DIR})
 
 add_library(imgui STATIC
     ${IMGUI_DIR}/imgui.cpp
@@ -39,14 +87,13 @@ target_include_directories(imgui PUBLIC
 
 target_link_libraries(imgui PUBLIC
     glfw
+    OpenGL::GL
+    ${CMAKE_DL_LIBS}
 )
 
-
-
-
-
-
-set(OPENGL_LIB "-framework OpenGL")
+# =====================================
+# Docking Simulator
+# =====================================
 
 add_executable(dockingSIM
     main.cpp
@@ -59,7 +106,8 @@ target_include_directories(dockingSIM PRIVATE
 target_link_libraries(dockingSIM PRIVATE
     glad
     glfw
-    glm
+    glm::glm
     imgui
-    ${OPENGL_LIB}
+    OpenGL::GL
+    ${CMAKE_DL_LIBS}
 )
