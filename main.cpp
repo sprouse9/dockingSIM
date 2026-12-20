@@ -155,6 +155,7 @@ ImGui_ImplOpenGL3_Init("#version 150");
     }
 
     destroyMesh(cylinderMesh);
+    destroyMesh(stationMesh);
 
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();

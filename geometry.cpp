@@ -2,6 +2,8 @@
 
 #include <glad/glad.h>
 #include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
 #include <vector>
 #include <cmath>
 
@@ -44,7 +46,8 @@ namespace
         float backRadius,
         float length,
         int segments,
-        int rings)
+        int rings,
+        const glm::mat4& transform = glm::mat4(1.0f))
     {
         float halfLength = length * 0.5f;
 
@@ -82,7 +85,11 @@ namespace
                     z
                 );
 
-                addLine(vertices, p0, p1);
+                addLine(
+                    vertices,
+                    glm::vec3(transform * glm::vec4(p0, 1.0f)),
+                    glm::vec3(transform * glm::vec4(p1, 1.0f))
+                );
             }
         }
 
@@ -106,7 +113,49 @@ namespace
                 halfLength
             );
 
-            addLine(vertices, front, back);
+            addLine(
+                vertices,
+                glm::vec3(transform * glm::vec4(front, 1.0f)),
+                glm::vec3(transform * glm::vec4(back, 1.0f))
+            );
+        }
+    }
+
+
+    // =====================================
+    // Annulus generation
+    // =====================================
+
+    void addAnnulusLines(
+        std::vector<float>& vertices,
+        float innerRadius,
+        float outerRadius,
+        int segments,
+        const glm::mat4& transform = glm::mat4(1.0f))
+    {
+        for (int i = 0; i < segments; ++i)
+        {
+            float angle = 2.0f * PI *
+                        static_cast<float>(i) /
+                        static_cast<float>(segments);
+
+            glm::vec3 inner(
+                innerRadius * std::cos(angle),
+                innerRadius * std::sin(angle),
+                0.0f
+            );
+
+            glm::vec3 outer(
+                outerRadius * std::cos(angle),
+                outerRadius * std::sin(angle),
+                0.0f
+            );
+
+            addLine(
+                vertices,
+                glm::vec3(transform * glm::vec4(inner, 1.0f)),
+                glm::vec3(transform * glm::vec4(outer, 1.0f))
+            );
         }
     }
 
@@ -185,13 +234,58 @@ Mesh createSpaceStationLineMesh()
 {
     std::vector<float> vertices;
 
+    constexpr float parentRadius = 1.5f;
+    constexpr float parentLength = 5.0f;
+
+    constexpr float childRadius = 0.5f;
+    constexpr float childLength = 2.0f;
+
+    constexpr int segments = 48;
+
+    // Parent cylinder
     addCylinderLines(
         vertices,
-        1.5f,   // Front radius
-        1.5f,   // Back radius
-        5.0f,   // Length
-        48,     // Segments
-        8       // Rings
+        parentRadius,
+        parentRadius,
+        parentLength,
+        segments,
+        8
+    );
+
+    // Child cylinder transformation
+    glm::mat4 childTransform = glm::translate(
+        glm::mat4(1.0f),
+        glm::vec3(
+            0.0f,
+            0.0f,
+            (parentLength + childLength) * 0.5f
+        )
+    );
+
+    // Child cylinder
+    addCylinderLines(
+        vertices,
+        childRadius,
+        childRadius,
+        childLength,
+        segments,
+        4,
+        childTransform
+    );
+
+    // Annulus transformation
+    glm::mat4 annulusTransform = glm::translate(
+        glm::mat4(1.0f),
+        glm::vec3(0.0f, 0.0f, parentLength * 0.5f)
+    );
+
+    // Connect the two rings
+    addAnnulusLines(
+        vertices,
+        childRadius,
+        parentRadius,
+        segments,
+        annulusTransform
     );
 
     return uploadLineMesh(vertices);
