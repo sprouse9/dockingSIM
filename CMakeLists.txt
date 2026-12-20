@@ -114,6 +114,7 @@ FetchContent_MakeAvailable(assimp)
 
 add_executable(dockingSIM
     main.cpp
+    geometry.cpp
 )
 
 target_include_directories(dockingSIM PRIVATE

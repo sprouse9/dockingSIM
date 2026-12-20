@@ -4,8 +4,6 @@
 //#include <glad/glad.h>
 
 
-
-
 struct Mesh
 {
     unsigned int VAO = 0;
