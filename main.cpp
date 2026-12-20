@@ -12,7 +12,9 @@
 #include "mesh.h"
 #include "geometry.h"
 #include "shader.h"
+
 #include "spacecraft.h"
+#include "spacestation.h"
 
 #include <iostream>
 
@@ -36,18 +38,6 @@
     CMake will retrieve them again during configuration.
 */
 
-// ------------------------------------------------------------
-// OpenGL boilerplate starter
-// ------------------------------------------------------------
-// This file is intentionally small and reusable.
-// Project-specific code should usually go in:
-//   1. createGeometry()
-//   2. update()
-//   3. renderScene()
-//
-// Current demo: one colored cube with an MVP matrix.
-// ------------------------------------------------------------
-
 constexpr unsigned int SCR_WIDTH  = 800;
 constexpr unsigned int SCR_HEIGHT = 600;
 
@@ -61,7 +51,13 @@ void destroyMesh(const Mesh& mesh);
 
 glm::mat4 createViewMatrix();
 glm::mat4 createProjectionMatrix(GLFWwindow* window);
-void renderScene(const Shader& shader, const Mesh& cylinderMesh, const Spacecraft& ship);
+
+void renderMesh(
+    const Shader& shader,
+    const Mesh& mesh,
+    const glm::vec3& position,
+    const glm::vec3& rotation
+);
 
 void renderTelemetryWindow(const Spacecraft& ship);
 
@@ -77,13 +73,17 @@ int main()
         return 1;
 
     Shader shader("shaders/basic.vert", "shaders/basic.frag");
+
     Mesh cylinderMesh = createCylinderLineMesh();
+    Mesh stationMesh = createSpaceStationLineMesh();
 
 
     Spacecraft ship;
-    // initialize the ship's position;
-    ship.position = glm::vec3(0.0f, 0.0f, 0.0f);
+    ship.position = glm::vec3(0.0f, 0.0f, 0.0f);        // initialize the ship's position;
     //ship.rotation = glm::vec3(0.0f, glm::radians(25.0f), 0.0f);
+
+    Spacestation station;
+    station.position = glm::vec3(0.0f, 0.0f, -5.0f);
 
     float lastFrame = 0.0f;
 
@@ -116,6 +116,8 @@ ImGui_ImplOpenGL3_Init("#version 150");
         processInput(window, ship, deltaTime);
 
         ship.update(deltaTime);
+        station.update(deltaTime);
+
 
         // -------------------------
         // Render
@@ -131,7 +133,10 @@ ImGui_ImplOpenGL3_Init("#version 150");
         shader.setMat4("view", view);
         shader.setMat4("projection", projection);
 
-        renderScene(shader, cylinderMesh, ship);
+
+        renderMesh(shader, cylinderMesh, ship.position, ship.rotation);
+        renderMesh(shader, stationMesh, station.position, station.rotation);
+
 
         // -------------------------
         // ImGui
@@ -159,15 +164,13 @@ ImGui_ImplOpenGL3_Init("#version 150");
     return 0;
 }
 
-
 glm::mat4 createViewMatrix()
 {
-    glm::mat4 view(1.0f);
+    glm::vec3 cameraPosition(8.0f, 5.0f, 10.0f);
+    glm::vec3 target(0.0f, 0.0f, -3.0f);
+    glm::vec3 up(0.0f, 1.0f, 0.0f);
 
-    // Move the camera backward.
-    view = glm::translate(view, glm::vec3(0.0f, 0.0f, -3.0f));
-
-    return view;
+    return glm::lookAt(cameraPosition, target, up);
 }
 
 glm::mat4 createProjectionMatrix(GLFWwindow* window)
@@ -191,40 +194,47 @@ glm::mat4 createProjectionMatrix(GLFWwindow* window)
     );
 }
 
-void renderScene(const Shader& shader, const Mesh& cylinderMesh, const Spacecraft& ship)
+
+
+// Slow rotation so you can inspect the cylinder.
+// model = glm::rotate(
+//     model,
+//     timeSeconds * glm::radians(25.0f),
+//     glm::vec3(0.3f, 1.0f, 0.0f)
+// );
+
+void renderMesh(
+    const Shader& shader,
+    const Mesh& mesh,
+    const glm::vec3& position,
+    const glm::vec3& rotation)
 {
-    // Slow rotation so you can inspect the cylinder.
+    glm::mat4 model = glm::mat4(1.0f);
+
+    model = glm::translate(model, position);
+    
     // model = glm::rotate(
     //     model,
-    //     timeSeconds * glm::radians(25.0f),
+    //     glm::radians(-60.0f),
     //     glm::vec3(0.3f, 1.0f, 0.0f)
     // );
 
+  
 
-    glm::mat4 model = glm::mat4(1.0f);
-
-    model = glm::rotate(model,   glm::radians(-60.0f),   glm::vec3(0.3f, 1.0f, 0.0f) );
-
-
-    model = glm::translate(model, ship.position);
-
-    model = glm::rotate(model, ship.rotation.x, glm::vec3(1, 0, 0));
-    model = glm::rotate(model, ship.rotation.y, glm::vec3(0, 1, 0));
-    model = glm::rotate(model, ship.rotation.z, glm::vec3(0, 0, 1));
+    model = glm::rotate(model, rotation.x, glm::vec3(1, 0, 0));
+    model = glm::rotate(model, rotation.y, glm::vec3(0, 1, 0));
+    model = glm::rotate(model, rotation.z, glm::vec3(0, 0, 1));
 
     shader.setMat4("model", model);
 
-    glBindVertexArray(cylinderMesh.VAO);
+    glBindVertexArray(mesh.VAO);
 
-    // Cyan/blue simulator-style line color.
     shader.setVec3("faceColor", glm::vec3(0.25f, 0.85f, 1.0f));
 
-    // Draw the cylinder as a wireframe of lines.
-    glDrawArrays(GL_LINES, 0, cylinderMesh.vertexCount);
+    glDrawArrays(GL_LINES, 0, mesh.vertexCount);
 
     glBindVertexArray(0);
 }
-
 
 void processInput(GLFWwindow* window, Spacecraft &ship, float dt)
 {
