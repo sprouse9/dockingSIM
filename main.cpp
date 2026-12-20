@@ -9,6 +9,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "mesh.h"
 #include "shader.h"
 #include "spacecraft.h"
 
@@ -16,6 +17,26 @@
 
 #include <vector>
 #include <cmath>
+
+/*  Compile and build instructions:
+
+
+
+    cmake --build build -j 4
+
+    The -j 4 option permits up to four parallel compilation jobs.
+
+    ./build/dockingSIM
+
+    If a complete reset of the build environment is necessary:o
+    rm -rf build
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+    cmake --build build -j 4
+
+    Deleting the build directory also deletes the downloaded dependencies. 
+    CMake will retrieve them again during configuration.
+*/
+
 
 // ------------------------------------------------------------
 // OpenGL boilerplate starter
@@ -32,12 +53,7 @@
 constexpr unsigned int SCR_WIDTH  = 800;
 constexpr unsigned int SCR_HEIGHT = 600;
 
-struct Mesh
-{
-    unsigned int VAO = 0;
-    unsigned int VBO = 0;
-    int vertexCount = 0;
-};
+
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow* window, Spacecraft &ship, float dt);
@@ -322,6 +338,7 @@ void renderScene(const Shader& shader, const Mesh& cylinderMesh, const Spacecraf
     // Cyan/blue simulator-style line color.
     shader.setVec3("faceColor", glm::vec3(0.25f, 0.85f, 1.0f));
 
+    // Draw the cylinder as a wireframe of lines.
     glDrawArrays(GL_LINES, 0, cylinderMesh.vertexCount);
 
     glBindVertexArray(0);

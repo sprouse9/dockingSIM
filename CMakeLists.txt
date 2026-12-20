@@ -92,6 +92,23 @@ target_link_libraries(imgui PUBLIC
 )
 
 # =====================================
+# Assimp - 3D model loading
+# =====================================
+
+set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_ASSIMP_TOOLS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    assimp
+    GIT_REPOSITORY https://github.com/assimp/assimp.git
+    GIT_TAG v6.0.5
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(assimp)
+
+# =====================================
 # Docking Simulator
 # =====================================
 
@@ -105,9 +122,10 @@ target_include_directories(dockingSIM PRIVATE
 
 target_link_libraries(dockingSIM PRIVATE
     glad
-    glfw
     glm::glm
     imgui
+    glfw
+    assimp::assimp
     OpenGL::GL
     ${CMAKE_DL_LIBS}
 )
