@@ -1,4 +1,6 @@
 #include "geometry.h"
+#include "socket.h"
+#include <stdexcept>
 
 #include <glad/glad.h>
 #include <glm/glm.hpp>
@@ -159,6 +161,82 @@ namespace
         }
     }
 
+
+    Socket getCylinderSocket(float length, SocketName name)
+    {
+        float halfLength = length * 0.5f;
+
+        switch (name)
+        {
+            case SocketName::FWD:
+                return {
+                    {0.0f, 0.0f, -halfLength},
+                    {0.0f, 0.0f, -1.0f},
+                    {0.0f, 1.0f, 0.0f}
+                };
+
+            case SocketName::AFT:
+                return {
+                    {0.0f, 0.0f, halfLength},
+                    {0.0f, 0.0f, 1.0f},
+                    {0.0f, 1.0f, 0.0f}
+                };
+        }
+
+        throw std::invalid_argument("Unsupported socket");
+    }
+
+
+    glm::mat4 createSocketTransform(const Socket& socket)
+    {
+        glm::vec3 z = glm::normalize(socket.normal);
+
+        glm::vec3 x = glm::normalize(
+            glm::cross(socket.up, z)
+        );
+
+        glm::vec3 y = glm::cross(z, x);
+
+        glm::mat4 transform(1.0f);
+
+        transform[0] = glm::vec4(x, 0.0f);
+        transform[1] = glm::vec4(y, 0.0f);
+        transform[2] = glm::vec4(z, 0.0f);
+        transform[3] = glm::vec4(socket.position, 1.0f);
+
+        return transform;
+    }
+
+
+
+    glm::mat4 alignSockets(
+        const glm::mat4& parentTransform,
+        const Socket& parentSocket,
+        const Socket& childSocket)
+    {
+        glm::mat4 parentFrame =
+            parentTransform * createSocketTransform(parentSocket);
+
+        glm::mat4 childFrame =
+            createSocketTransform(childSocket);
+
+        // Rotate 180 degrees about the socket's Y-axis.
+        // This makes the socket normals oppose each other
+        // while preserving the clocking direction.
+        glm::mat4 matingRotation(1.0f);
+
+        matingRotation[0][0] = -1.0f;
+        matingRotation[2][2] = -1.0f;
+
+        return parentFrame *
+            matingRotation *
+            glm::inverse(childFrame);
+    }
+
+
+
+
+
     // =====================================
     // Upload geometry to GPU
     // =====================================
@@ -202,8 +280,9 @@ namespace
     }
 }
 
+
 // =====================================
-// Spacecraft geometry
+// Mesh creation
 // =====================================
 
 Mesh createCylinderLineMesh()
@@ -229,6 +308,9 @@ Mesh createCylinderLineMesh()
     return uploadLineMesh(vertices);
 }
 
+// =====================================
+// Spacecraft geometry
+// =====================================
 
 Mesh createSpaceStationLineMesh()
 {
@@ -242,6 +324,8 @@ Mesh createSpaceStationLineMesh()
 
     constexpr int segments = 48;
 
+    glm::mat4 parentTransform(1.0f);
+
     // Parent cylinder
     addCylinderLines(
         vertices,
@@ -249,17 +333,26 @@ Mesh createSpaceStationLineMesh()
         parentRadius,
         parentLength,
         segments,
-        8
+        8,
+        parentTransform
     );
 
-    // Child cylinder transformation
-    glm::mat4 childTransform = glm::translate(
-        glm::mat4(1.0f),
-        glm::vec3(
-            0.0f,
-            0.0f,
-            (parentLength + childLength) * 0.5f
-        )
+    // Select the sockets
+    Socket parentSocket = getCylinderSocket(
+        parentLength,
+        SocketName::AFT
+    );
+
+    Socket childSocket = getCylinderSocket(
+        childLength,
+        SocketName::FWD
+    );
+
+    // Calculate the child transformation
+    glm::mat4 childTransform = alignSockets(
+        parentTransform,
+        parentSocket,
+        childSocket
     );
 
     // Child cylinder
@@ -273,13 +366,10 @@ Mesh createSpaceStationLineMesh()
         childTransform
     );
 
-    // Annulus transformation
-    glm::mat4 annulusTransform = glm::translate(
-        glm::mat4(1.0f),
-        glm::vec3(0.0f, 0.0f, parentLength * 0.5f)
-    );
+    // Position annulus at parent socket
+    glm::mat4 annulusTransform =
+        parentTransform * createSocketTransform(parentSocket);
 
-    // Connect the two rings
     addAnnulusLines(
         vertices,
         childRadius,
