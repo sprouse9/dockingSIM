@@ -8,6 +8,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include "mesh.h"
 #include "geometry.h"
@@ -63,8 +64,11 @@ void renderMesh(
 void renderTelemetryWindow(const Spacecraft& ship);
 
 
-float cameraYaw = 0.0f;
-float cameraPitch = 90.0f;
+glm::quat cameraOrientation = glm::angleAxis(
+    glm::radians(-90.0f),
+    glm::vec3(1.0f, 0.0f, 0.0f)
+);
+
 float cameraDistance = 12.0f;
 
 
@@ -177,26 +181,14 @@ ImGui_ImplOpenGL3_Init("#version 150");
 
 glm::mat4 createViewMatrix(const glm::vec3& stationPosition)
 {
-    float yaw = glm::radians(cameraYaw);
-    float pitch = glm::radians(cameraPitch);
+    glm::vec3 offset = cameraOrientation *
+        glm::vec3(0.0f, 0.0f, cameraDistance);
 
-    glm::vec3 offset(
-        std::cos(pitch) * std::sin(yaw),
-        std::sin(pitch),
-        std::cos(pitch) * std::cos(yaw)
-    );
-
-    glm::vec3 cameraPosition =
-        stationPosition + offset * cameraDistance;
-
-    glm::vec3 up(
-        -std::sin(pitch) * std::sin(yaw),
-         std::cos(pitch),
-        -std::sin(pitch) * std::cos(yaw)
-    );
+    glm::vec3 up = cameraOrientation *
+        glm::vec3(0.0f, 1.0f, 0.0f);
 
     return glm::lookAt(
-        cameraPosition,
+        stationPosition + offset,
         stationPosition,
         up
     );
@@ -415,11 +407,20 @@ void updateOrbitCamera(GLFWwindow* window)
             float dx = static_cast<float>(x - lastX);
             float dy = static_cast<float>(y - lastY);
 
-            cameraYaw -= dx * 0.25f;
-            cameraPitch -= dy * 0.25f;
+            glm::quat horizontalRotation = glm::angleAxis(
+                glm::radians(-dx * 0.25f),
+                glm::vec3(0.0f, 1.0f, 0.0f)
+            );
 
-            cameraPitch = glm::clamp(
-                cameraPitch, -90.0f, 90.0f
+            glm::quat verticalRotation = glm::angleAxis(
+                glm::radians(-dy * 0.25f),
+                glm::vec3(1.0f, 0.0f, 0.0f)
+            );
+
+            cameraOrientation = glm::normalize(
+                cameraOrientation *
+                horizontalRotation *
+                verticalRotation
             );
         }
 
