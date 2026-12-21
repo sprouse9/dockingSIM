@@ -5,7 +5,9 @@
 enum class SocketName
 {
     FWD,
-    AFT
+    AFT,
+    PORT,
+    STBD
 };
 
 struct Socket

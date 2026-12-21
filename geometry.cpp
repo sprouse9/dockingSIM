@@ -162,7 +162,7 @@ namespace
     }
 
 
-    Socket getCylinderSocket(float length, SocketName name)
+    Socket getCylinderSocket(float radius, float length, SocketName name)
     {
         float halfLength = length * 0.5f;
 
@@ -181,6 +181,21 @@ namespace
                     {0.0f, 0.0f, 1.0f},
                     {0.0f, 1.0f, 0.0f}
                 };
+
+            case SocketName::PORT:
+                return {
+                    {-radius, 0.0f, 0.0f},
+                    {-1.0f, 0.0f, 0.0f},
+                    {0.0f, 1.0f, 0.0f}
+                };
+
+            case SocketName::STBD:
+                return {
+                    {radius, 0.0f, 0.0f},
+                    {1.0f, 0.0f, 0.0f},
+                    {0.0f, 1.0f, 0.0f}
+                };
+
         }
 
         throw std::invalid_argument("Unsupported socket");
@@ -278,7 +293,24 @@ namespace
 
         return mesh;
     }
-}
+
+    float calculateInsertionDepth(
+        float parentRadius,
+        float connectorRadius)
+    {
+        return parentRadius - std::sqrt(
+            parentRadius * parentRadius -
+            connectorRadius * connectorRadius
+        );
+    }
+} // End of anonymous namespace
+
+
+
+
+
+
+
 
 
 // =====================================
@@ -339,11 +371,13 @@ Mesh createSpaceStationLineMesh()
 
     // Select the sockets
     Socket parentSocket = getCylinderSocket(
-        parentLength,
+        parentRadius,
+        parentLength,        
         SocketName::AFT
     );
 
     Socket childSocket = getCylinderSocket(
+        childRadius,
         childLength,
         SocketName::FWD
     );
@@ -377,6 +411,89 @@ Mesh createSpaceStationLineMesh()
         segments,
         annulusTransform
     );
+
+    // =====================================
+    // Perpendicular mounting adapter
+    // =====================================
+
+    constexpr float adapterBaseRadius = 0.65f;
+    constexpr float adapterTipRadius = 0.4f;
+    constexpr float adapterLength = 0.6f;
+
+    Socket sideSocket = getCylinderSocket(
+        parentRadius,
+        parentLength,
+        SocketName::STBD
+    );
+
+    // Insert the adapter into the parent shell
+    float insertionDepth = calculateInsertionDepth(
+        parentRadius,
+        adapterBaseRadius
+    );
+
+    sideSocket.position -= sideSocket.normal * insertionDepth;
+
+    // Align adapter with parent
+    Socket adapterFwd = getCylinderSocket(
+        adapterBaseRadius,
+        adapterLength,
+        SocketName::FWD
+    );
+
+    glm::mat4 adapterTransform = alignSockets(
+        parentTransform,
+        sideSocket,
+        adapterFwd
+    );
+
+    addCylinderLines(
+        vertices,
+        adapterBaseRadius,
+        adapterTipRadius,
+        adapterLength,
+        48,
+        2,
+        adapterTransform
+    );
+
+    // =====================================
+    // Perpendicular child module
+    // =====================================
+
+    constexpr float sideRadius = 0.4f;
+    constexpr float sideLength = 2.0f;
+
+    Socket adapterAft = getCylinderSocket(
+        adapterTipRadius,
+        adapterLength,
+        SocketName::AFT
+    );
+
+    Socket sideModuleFwd = getCylinderSocket(
+        sideRadius,
+        sideLength,
+        SocketName::FWD
+    );
+
+    glm::mat4 sideModuleTransform = alignSockets(
+        adapterTransform,
+        adapterAft,
+        sideModuleFwd
+    );
+
+    addCylinderLines(
+        vertices,
+        sideRadius,
+        sideRadius,
+        sideLength,
+        48,
+        4,
+        sideModuleTransform
+    );
+
+
+
 
     return uploadLineMesh(vertices);
 }

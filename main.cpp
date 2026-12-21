@@ -38,8 +38,8 @@
     CMake will retrieve them again during configuration.
 */
 
-constexpr unsigned int SCR_WIDTH  = 800;
-constexpr unsigned int SCR_HEIGHT = 600;
+constexpr unsigned int SCR_WIDTH  = 1200;
+constexpr unsigned int SCR_HEIGHT = 800;
 
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
@@ -49,7 +49,7 @@ GLFWwindow* createOpenGLWindow(int width, int height, const char* title);
 Mesh createCylinderLineMesh();
 void destroyMesh(const Mesh& mesh);
 
-glm::mat4 createViewMatrix();
+glm::mat4 createViewMatrix(const glm::vec3& stationPosition);
 glm::mat4 createProjectionMatrix(GLFWwindow* window);
 
 void renderMesh(
@@ -127,7 +127,7 @@ ImGui_ImplOpenGL3_Init("#version 150");
 
         shader.use();
 
-        glm::mat4 view = createViewMatrix();
+        glm::mat4 view = createViewMatrix(station.position);
         glm::mat4 projection = createProjectionMatrix(window);
 
         shader.setMat4("view", view);
@@ -165,11 +165,20 @@ ImGui_ImplOpenGL3_Init("#version 150");
     return 0;
 }
 
-glm::mat4 createViewMatrix()
+glm::mat4 createViewMatrix(const glm::vec3& stationPosition)
 {
-    glm::vec3 cameraPosition(8.0f, 5.0f, 10.0f);
-    glm::vec3 target(0.0f, 0.0f, -3.0f);
-    glm::vec3 up(0.0f, 1.0f, 0.0f);
+    glm::vec3 target = stationPosition;
+
+    glm::vec3 cameraPosition =
+        target + glm::vec3(0.0f, 20.0f, 0.0f);
+
+    glm::vec3 up(0.0f, 0.0f, -1.0f);
+
+
+
+    // glm::vec3 cameraPosition(8.0f, 5.0f, 10.0f);
+    // glm::vec3 target(0.0f, 0.0f, -3.0f);
+    // glm::vec3 up(0.0f, 1.0f, 0.0f);
 
     return glm::lookAt(cameraPosition, target, up);
 }
