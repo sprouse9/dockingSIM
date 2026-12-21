@@ -45,6 +45,7 @@ constexpr unsigned int SCR_HEIGHT = 800;
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow* window, Spacecraft &ship, float dt);
 GLFWwindow* createOpenGLWindow(int width, int height, const char* title);
+void updateOrbitCamera(GLFWwindow* window);
 
 Mesh createCylinderLineMesh();
 void destroyMesh(const Mesh& mesh);
@@ -60,6 +61,13 @@ void renderMesh(
 );
 
 void renderTelemetryWindow(const Spacecraft& ship);
+
+
+float cameraYaw = 0.0f;
+float cameraPitch = 90.0f;
+float cameraDistance = 12.0f;
+
+
 
 int main()
 {
@@ -115,6 +123,8 @@ ImGui_ImplOpenGL3_Init("#version 150");
         // -------------------------
         processInput(window, ship, deltaTime);
 
+        updateOrbitCamera(window);
+
         ship.update(deltaTime);
         station.update(deltaTime);
 
@@ -167,40 +177,51 @@ ImGui_ImplOpenGL3_Init("#version 150");
 
 glm::mat4 createViewMatrix(const glm::vec3& stationPosition)
 {
-    glm::vec3 target = stationPosition;
+    float yaw = glm::radians(cameraYaw);
+    float pitch = glm::radians(cameraPitch);
+
+    glm::vec3 offset(
+        std::cos(pitch) * std::sin(yaw),
+        std::sin(pitch),
+        std::cos(pitch) * std::cos(yaw)
+    );
 
     glm::vec3 cameraPosition =
-        target + glm::vec3(0.0f, 20.0f, 0.0f);
+        stationPosition + offset * cameraDistance;
 
-    glm::vec3 up(0.0f, 0.0f, -1.0f);
+    glm::vec3 up(
+        -std::sin(pitch) * std::sin(yaw),
+         std::cos(pitch),
+        -std::sin(pitch) * std::cos(yaw)
+    );
 
-
-
-    // glm::vec3 cameraPosition(8.0f, 5.0f, 10.0f);
-    // glm::vec3 target(0.0f, 0.0f, -3.0f);
-    // glm::vec3 up(0.0f, 1.0f, 0.0f);
-
-    return glm::lookAt(cameraPosition, target, up);
+    return glm::lookAt(
+        cameraPosition,
+        stationPosition,
+        up
+    );
 }
 
 glm::mat4 createProjectionMatrix(GLFWwindow* window)
 {
-    int framebufferWidth = 0;
-    int framebufferHeight = 0;
+    int width, height;
 
-    glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
+    glfwGetFramebufferSize(window, &width, &height);
 
-    if (framebufferHeight == 0)
-        framebufferHeight = 1;
+    float aspect = (height > 0 && width > 0)
+        ? static_cast<float>(width) / height
+        : 1.0f;
 
-    float aspect = static_cast<float>(framebufferWidth) /
-                   static_cast<float>(framebufferHeight);
+    float halfHeight = 5.5f;
+    float halfWidth = halfHeight * aspect;
 
-    return glm::perspective(
-        glm::radians(45.0f),
-        aspect,
-        0.1f,
-        100.0f
+    return glm::ortho(
+        -halfWidth,
+         halfWidth,
+        -halfHeight,
+         halfHeight,
+         0.1f,
+         100.0f
     );
 }
 
@@ -369,4 +390,46 @@ void renderTelemetryWindow(const Spacecraft& ship)
     ImGui::Text("Position Z: %.3f", ship.position.z);
 
     ImGui::End();
+}
+
+
+// =====================================
+// Orbit camera control
+// ===================================== 
+void updateOrbitCamera(GLFWwindow* window)
+{
+    static double lastX = 0.0;
+    static double lastY = 0.0;
+    static bool dragging = false;
+
+    double x, y;
+
+    glfwGetCursorPos(window, &x, &y);
+
+    if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT)
+            == GLFW_PRESS &&
+        !ImGui::GetIO().WantCaptureMouse)
+    {
+        if (dragging)
+        {
+            float dx = static_cast<float>(x - lastX);
+            float dy = static_cast<float>(y - lastY);
+
+            cameraYaw -= dx * 0.25f;
+            cameraPitch -= dy * 0.25f;
+
+            cameraPitch = glm::clamp(
+                cameraPitch, -90.0f, 90.0f
+            );
+        }
+
+        dragging = true;
+    }
+    else
+    {
+        dragging = false;
+    }
+
+    lastX = x;
+    lastY = y;
 }
