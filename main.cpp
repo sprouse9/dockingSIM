@@ -86,9 +86,13 @@ int main()
 
     Shader shader("shaders/basic.vert", "shaders/basic.frag");
 
-    Mesh cylinderMesh = createCylinderLineMesh();
-    Mesh stationMesh = createSpaceStationLineMesh();
+    Shader lightingShader("shaders/lighting.vert", "shaders/lighting.frag"
+);
 
+    Mesh cylinderMesh = createCylinderLineMesh();
+    //Mesh stationMesh = createSpaceStationLineMesh();
+
+    Mesh stationMesh = createSpaceStationTriangleMesh();
 
     Spacecraft ship;
     ship.position = glm::vec3(0.0f, 0.0f, 0.0f);        // initialize the ship's position;
@@ -99,19 +103,21 @@ int main()
 
     float lastFrame = 0.0f;
 
+    bool wireframe = false;
+
     // -------------------------
-// ImGui setup
-// -------------------------
-IMGUI_CHECKVERSION();
-ImGui::CreateContext();
+    // ImGui setup
+    // -------------------------
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
 
-ImGuiIO& io = ImGui::GetIO();
-(void)io;
+    ImGuiIO& io = ImGui::GetIO();
+    (void)io;
 
-ImGui::StyleColorsDark();
+    ImGui::StyleColorsDark();
 
-ImGui_ImplGlfw_InitForOpenGL(window, true);
-ImGui_ImplOpenGL3_Init("#version 150");
+    ImGui_ImplGlfw_InitForOpenGL(window, true);
+    ImGui_ImplOpenGL3_Init("#version 150");
 
     while (!glfwWindowShouldClose(window))
     {
@@ -139,18 +145,38 @@ ImGui_ImplOpenGL3_Init("#version 150");
         glClearColor(0.10f, 0.12f, 0.15f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        shader.use();
-
         glm::mat4 view = createViewMatrix(station.position);
         glm::mat4 projection = createProjectionMatrix(window);
 
+        // Render spacecraft using original shader
+        shader.use();
+        
         shader.setMat4("view", view);
         shader.setMat4("projection", projection);
 
-
         renderMesh(shader, cylinderMesh, ship.position, ship.rotation);
-        renderMesh(shader, stationMesh, station.position, station.rotation);
 
+        // select station shader
+        Shader& stationShader = wireframe ? shader : lightingShader;
+
+        stationShader.use();
+        stationShader.setMat4("view", view);
+        stationShader.setMat4("projection", projection);
+
+        if(!wireframe)
+        {
+            stationShader.setVec3("lightDirection", glm::vec3(1.0f, 2.0f, 3.0f));
+        }
+
+        glPolygonMode(
+            GL_FRONT_AND_BACK,
+            wireframe ? GL_LINE : GL_FILL
+        );
+
+
+        renderMesh(stationShader, stationMesh, station.position, station.rotation);
+
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
         // -------------------------
         // ImGui
@@ -158,6 +184,9 @@ ImGui_ImplOpenGL3_Init("#version 150");
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+        ImGui::Begin("Rendering");
+        ImGui::Checkbox("Wireframe", &wireframe);
+        ImGui::End();
 
         renderTelemetryWindow(ship);
 
@@ -254,7 +283,23 @@ void renderMesh(
 
     shader.setVec3("faceColor", glm::vec3(0.25f, 0.85f, 1.0f));
 
-    glDrawArrays(GL_LINES, 0, mesh.vertexCount);
+    if (mesh.EBO != 0)
+    {
+        glDrawElements(
+            GL_TRIANGLES,
+            mesh.indexCount,
+            GL_UNSIGNED_INT,
+            nullptr
+        );
+    }
+    else
+    {
+        glDrawArrays(
+            GL_LINES,
+            0,
+            mesh.vertexCount
+        );
+    }
 
     glBindVertexArray(0);
 }
