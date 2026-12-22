@@ -666,7 +666,9 @@ namespace
 
         glm::mat4 parentTransform(1.0f);
 
+        // =====================================
         // Parent cylinder
+        // =====================================
         addIndexedCylinderTriangles(
             vertices,
             indices,
@@ -698,7 +700,53 @@ namespace
             childSocket
         );
 
+
+        // =====================================
+        // Forward endcone
+        // =====================================
+
+        constexpr float endConeRadius = 0.5f;
+        constexpr float endConeLength = 0.6f;
+
+        // Forward socket of the parent cylinder
+        Socket parentFwd = getCylinderSocket(
+            parentRadius,
+            parentLength,
+            SocketName::FWD
+        );
+
+        // Aft socket of the endcone
+        Socket endConeAft = getCylinderSocket(
+            parentRadius,
+            endConeLength,
+            SocketName::AFT
+        );
+
+        // Calculate the endcone transformation
+        glm::mat4 endConeTransform = alignSockets(
+            parentTransform,
+            parentFwd,
+            endConeAft
+        );
+
+        // Generate the tapered end section
+        addIndexedCylinderTriangles(
+            vertices,
+            indices,
+            endConeRadius,
+            parentRadius,
+            endConeLength,
+            segments,
+            4,
+            endConeTransform
+        );
+
+
+
+
+        // =====================================
         // Child cylinder
+        // =====================================
         addIndexedCylinderTriangles(
             vertices,
             indices,
