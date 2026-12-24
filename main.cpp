@@ -429,10 +429,6 @@ void renderTelemetryWindow(const Spacecraft& ship)
     ImGui::End();
 }
 
-
-// =====================================
-// Orbit camera control
-// ===================================== 
 void updateOrbitCamera(GLFWwindow* window)
 {
     static double lastX = 0.0;
@@ -443,9 +439,23 @@ void updateOrbitCamera(GLFWwindow* window)
 
     glfwGetCursorPos(window, &x, &y);
 
-    if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT)
-            == GLFW_PRESS &&
-        !ImGui::GetIO().WantCaptureMouse)
+    // Traditional mouse
+    bool rightMouse =
+        glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT)
+        == GLFW_PRESS;
+
+    // Trackpad alternative
+    bool leftMouse =
+        glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT)
+        == GLFW_PRESS;
+
+    bool shift =
+        glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
+        glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS;
+
+    bool orbiting = rightMouse || (shift && leftMouse);
+
+    if (orbiting && !ImGui::GetIO().WantCaptureMouse)
     {
         if (dragging)
         {

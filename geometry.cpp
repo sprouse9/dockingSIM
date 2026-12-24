@@ -8,6 +8,8 @@
 
 #include <vector>
 #include <cmath>
+#include <string>
+#include <unordered_map>
 
 
 // This limits the helper functions to geometry.cpp. 
@@ -15,6 +17,33 @@
 namespace
 {
     constexpr float PI = 3.14159265359f;
+
+    struct CylinderSpec
+    {
+        float frontRadius;
+        float backRadius;
+        float length;
+
+        int segments = 48;
+        int rings = 8;
+    };
+
+    struct CylinderComponent
+    {
+        CylinderSpec spec;
+        glm::mat4 transform{1.0f};
+    };
+
+    struct CylinderConnection
+    {
+        std::string parentID;
+        std::string childID;
+
+        SocketName parentSocket;
+        SocketName childSocket;
+
+        float insertionDepth = 0.0f;
+    };
 
     // =====================================
     // Basic geometry helpers
@@ -252,6 +281,31 @@ namespace
     }
 
 
+    // Overload our socket function
+    Socket getCylinderSocket(
+        const CylinderSpec& spec,
+        SocketName name)
+    {
+        if ((name == SocketName::PORT ||
+            name == SocketName::STBD) &&
+            spec.frontRadius != spec.backRadius)
+        {
+            throw std::invalid_argument(
+                "Side sockets on tapered cylinders are not supported"
+            );
+        }
+
+        return getCylinderSocket(
+            spec.frontRadius,
+            spec.length,
+            name
+        );
+    }
+
+
+
+
+
     glm::mat4 createSocketTransform(const Socket& socket)
     {
         glm::vec3 z = glm::normalize(socket.normal);
@@ -457,6 +511,30 @@ namespace
         }
     }
 
+    
+    // Overload our cylinder generator
+    // Instead of rewriting our existing addIndexedCylinderTriangles() function, 
+    // we'll create an overloaded version that accepts a CylinderSpec.
+
+    void addIndexedCylinderTriangles(
+        std::vector<float>& vertices,
+        std::vector<unsigned int>& indices,
+        const CylinderSpec& spec,
+        const glm::mat4& transform = glm::mat4(1.0f))
+    {
+        addIndexedCylinderTriangles(
+            vertices,
+            indices,
+            spec.frontRadius,
+            spec.backRadius,
+            spec.length,
+            spec.segments,
+            spec.rings,
+            transform
+        );
+    }
+
+
 
     void addIndexedAnnulusTriangles(
         std::vector<float>& vertices,
@@ -652,265 +730,133 @@ namespace
 
 
     Mesh createSpaceStationTriangleMesh()
+{
+    // Component specifications
+    constexpr CylinderSpec parent     {1.5f, 1.5f, 5.0f, 48, 24};
+    constexpr CylinderSpec child      {0.5f, 0.5f, 2.0f, 48, 8};
+    constexpr CylinderSpec adapter    {0.65f, 0.4f, 0.6f, 48, 2};
+    constexpr CylinderSpec sideModule {0.4f, 0.4f, 2.0f, 48, 8};
+    constexpr CylinderSpec endCone    {0.5f, parent.frontRadius, 0.6f, 48, 4};
+
+    constexpr float panelWidth = 2.0f;
+    constexpr float panelLength = 3.0f;
+
+    std::vector<float> vertices;
+    std::vector<unsigned int> indices;
+
+    // Component registry
+    std::unordered_map<std::string, CylinderComponent> components
     {
-        std::vector<float> vertices;
-        std::vector<unsigned int> indices;
+        {"core",       {parent}},
+        {"aftModule",  {child}},
+        {"adapter",    {adapter}},
+        {"sideModule", {sideModule}},
+        {"endCone",    {endCone}}
+    };
 
-        constexpr float parentRadius = 1.5f;
-        constexpr float parentLength = 5.0f;
+    // Component connections
+    std::vector<CylinderConnection> connections
+    {
+        {"core", "endCone",
+            SocketName::FWD, SocketName::AFT},
 
-        constexpr float childRadius = 0.5f;
-        constexpr float childLength = 2.0f;
+        {"core", "aftModule",
+            SocketName::AFT, SocketName::FWD},
 
-        constexpr int segments = 48;
+        {"core", "adapter",
+            SocketName::STBD, SocketName::FWD,
+            calculateInsertionDepth(
+                parent.frontRadius,
+                adapter.frontRadius
+            )},
 
-        glm::mat4 parentTransform(1.0f);
+        {"adapter", "sideModule",
+            SocketName::AFT, SocketName::FWD}
+    };
 
-        // =====================================
-        // Parent cylinder
-        // =====================================
-        addIndexedCylinderTriangles(
-            vertices,
-            indices,
-            parentRadius,
-            parentRadius,
-            parentLength,
-            segments,
-            24,
-            parentTransform
+    // Calculate transformations
+    for (const auto& connection : connections)
+    {
+        const auto& p = components.at(connection.parentID);
+        auto& c = components.at(connection.childID);
+
+        Socket parentSocket =
+            getCylinderSocket(p.spec, connection.parentSocket);
+
+        Socket childSocket =
+            getCylinderSocket(c.spec, connection.childSocket);
+
+        parentSocket.position -=
+            parentSocket.normal * connection.insertionDepth;
+
+        c.transform = alignSockets(
+            p.transform, parentSocket, childSocket
         );
-
-        // Select attachment sockets
-        Socket parentSocket = getCylinderSocket(
-            parentRadius,
-            parentLength,
-            SocketName::AFT
-        );
-
-        Socket childSocket = getCylinderSocket(
-            childRadius,
-            childLength,
-            SocketName::FWD
-        );
-
-        // Calculate child transform
-        glm::mat4 childTransform = alignSockets(
-            parentTransform,
-            parentSocket,
-            childSocket
-        );
-
-
-        // =====================================
-        // Forward endcone
-        // =====================================
-
-        constexpr float endConeRadius = 0.5f;
-        constexpr float endConeLength = 0.6f;
-
-        // Forward socket of the parent cylinder
-        Socket parentFwd = getCylinderSocket(
-            parentRadius,
-            parentLength,
-            SocketName::FWD
-        );
-
-        // Aft socket of the endcone
-        Socket endConeAft = getCylinderSocket(
-            parentRadius,
-            endConeLength,
-            SocketName::AFT
-        );
-
-        // Calculate the endcone transformation
-        glm::mat4 endConeTransform = alignSockets(
-            parentTransform,
-            parentFwd,
-            endConeAft
-        );
-
-        // Generate the tapered end section
-        addIndexedCylinderTriangles(
-            vertices,
-            indices,
-            endConeRadius,
-            parentRadius,
-            endConeLength,
-            segments,
-            4,
-            endConeTransform
-        );
-
-
-
-
-        // =====================================
-        // Child cylinder
-        // =====================================
-        addIndexedCylinderTriangles(
-            vertices,
-            indices,
-            childRadius,
-            childRadius,
-            childLength,
-            segments,
-            8,
-            childTransform
-        );
-
-        // Annulus connecting the cylinders
-        glm::mat4 annulusTransform =
-            parentTransform * createSocketTransform(parentSocket);
-
-        addIndexedAnnulusTriangles(
-            vertices,
-            indices,
-            childRadius,
-            parentRadius,
-            segments,
-            annulusTransform
-        );
-
-        // =====================================
-        // Perpendicular mounting adapter
-        // =====================================
-
-        constexpr float adapterBaseRadius = 0.65f;
-        constexpr float adapterTipRadius = 0.4f;
-        constexpr float adapterLength = 0.6f;
-
-        Socket sideSocket = getCylinderSocket(
-            parentRadius,
-            parentLength,
-            SocketName::STBD
-        );
-
-        // Insert the adapter into the curved parent shell
-        float insertionDepth = calculateInsertionDepth(
-            parentRadius,
-            adapterBaseRadius
-        );
-
-        sideSocket.position -= sideSocket.normal * insertionDepth;
-
-        // Select the adapter's forward socket
-        Socket adapterFwd = getCylinderSocket(
-            adapterBaseRadius,
-            adapterLength,
-            SocketName::FWD
-        );
-
-        // Calculate the adapter transformation
-        glm::mat4 adapterTransform = alignSockets(
-            parentTransform,
-            sideSocket,
-            adapterFwd
-        );
-
-        // Generate the tapered adapter
-        addIndexedCylinderTriangles(
-            vertices,
-            indices,
-            adapterBaseRadius,
-            adapterTipRadius,
-            adapterLength,
-            segments,
-            2,
-            adapterTransform
-        );
-
-        // =====================================
-        // Perpendicular child module
-        // =====================================
-
-        constexpr float sideRadius = 0.4f;
-        constexpr float sideLength = 2.0f;
-
-        Socket adapterAft = getCylinderSocket(
-            adapterTipRadius,
-            adapterLength,
-            SocketName::AFT
-        );
-
-        Socket sideModuleFwd = getCylinderSocket(
-            sideRadius,
-            sideLength,
-            SocketName::FWD
-        );
-
-        // Calculate the side module transformation
-        glm::mat4 sideModuleTransform = alignSockets(
-            adapterTransform,
-            adapterAft,
-            sideModuleFwd
-        );
-
-        // Generate the perpendicular cylinder
-        addIndexedCylinderTriangles(
-            vertices,
-            indices,
-            sideRadius,
-            sideRadius,
-            sideLength,
-            segments,
-            8,
-            sideModuleTransform
-        );
-
-        // =====================================
-        // Solar panel
-        // =====================================
-
-        constexpr float panelWidth = 2.0f;
-        constexpr float panelLength = 3.0f;
-
-        // Socket on the perpendicular cylinder
-        Socket panelMount = getCylinderSocket(
-            sideRadius,
-            sideLength,
-            SocketName::AFT
-        );
-
-        // Socket at the forward edge of the panel
-        Socket panelFwd
-        {
-            {0.0f, 0.0f, -panelLength * 0.5f},
-            {0.0f, 0.0f, -1.0f},
-            {0.0f, 1.0f, 0.0f}
-        };
-
-        // Align the panel with the perpendicular cylinder
-        glm::mat4 panelTransform = alignSockets(
-            sideModuleTransform,
-            panelMount,
-            panelFwd
-        );
-
-        addIndexedRectangleTriangles(
-            vertices,
-            indices,
-            panelWidth,
-            panelLength,
-            16,                  // Columns
-            24,                  // Rows
-            panelTransform
-        );
-
-
-
-
-
-
-
-
-
-
-
-
-
-        return uploadIndexedMesh(vertices, indices);
     }
 
+    // Generate cylindrical components
+    for (const auto& entry : components)
+    {
+        const auto& component = entry.second;
+
+        addIndexedCylinderTriangles(
+            vertices,
+            indices,
+            component.spec,
+            component.transform
+        );
+    }
+
+    // Connecting annulus
+    const auto& core = components.at("core");
+    const auto& aftModule = components.at("aftModule");
+
+    Socket parentAft =
+        getCylinderSocket(core.spec, SocketName::AFT);
+
+    glm::mat4 annulusTransform =
+        core.transform * createSocketTransform(parentAft);
+
+    addIndexedAnnulusTriangles(
+        vertices,
+        indices,
+        aftModule.spec.frontRadius,
+        core.spec.backRadius,
+        core.spec.segments,
+        annulusTransform
+    );
+
+    // Solar panel
+    const auto& side = components.at("sideModule");
+
+    Socket panelMount =
+        getCylinderSocket(side.spec, SocketName::AFT);
+
+    Socket panelFwd
+    {
+        {0.0f, 0.0f, -panelLength * 0.5f},
+        {0.0f, 0.0f, -1.0f},
+        {0.0f, 1.0f, 0.0f}
+    };
+
+    glm::mat4 panelTransform = alignSockets(
+        side.transform,
+        panelMount,
+        panelFwd
+    );
+
+    addIndexedRectangleTriangles(
+        vertices,
+        indices,
+        panelWidth,
+        panelLength,
+        16,
+        24,
+        panelTransform
+    );
+
+    return uploadIndexedMesh(vertices, indices);
+}
 
 
 
