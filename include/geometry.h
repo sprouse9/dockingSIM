@@ -3,7 +3,7 @@
 
 Mesh createCylinderLineMesh();
 Mesh createSpaceStationLineMesh();
-
+Mesh createISSInspiredStationMesh();
 
 
 void destroyMesh(const Mesh& mesh);

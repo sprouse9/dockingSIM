@@ -10,6 +10,7 @@
 #include <cmath>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 
 // This limits the helper functions to geometry.cpp. 
@@ -757,6 +758,9 @@ namespace
     // Component connections
     std::vector<CylinderConnection> connections
     {
+        {"adapter", "sideModule",
+            SocketName::AFT, SocketName::FWD},
+
         {"core", "endCone",
             SocketName::FWD, SocketName::AFT},
 
@@ -768,15 +772,38 @@ namespace
             calculateInsertionDepth(
                 parent.frontRadius,
                 adapter.frontRadius
-            )},
+            )}
 
-        {"adapter", "sideModule",
-            SocketName::AFT, SocketName::FWD}
+
     };
 
     // Calculate transformations
-    for (const auto& connection : connections)
+    // The root component is already positioned
+std::unordered_set<std::string> positioned{"core"};
+
+std::vector<bool> processed(connections.size(), false);
+
+std::size_t remaining = connections.size();
+
+while (remaining > 0)
+{
+    bool madeProgress = false;
+
+    for (std::size_t i = 0; i < connections.size(); ++i)
     {
+        if (processed[i])
+            continue;
+
+        const auto& connection = connections[i];
+
+        // Wait until the parent has been positioned
+        if (positioned.count(connection.parentID) == 0)
+            continue;
+
+        // Prevent duplicate parents or circular connections
+        if (positioned.count(connection.childID) != 0)
+            throw std::runtime_error("Invalid component hierarchy");
+
         const auto& p = components.at(connection.parentID);
         auto& c = components.at(connection.childID);
 
@@ -792,7 +819,20 @@ namespace
         c.transform = alignSockets(
             p.transform, parentSocket, childSocket
         );
+
+        positioned.insert(connection.childID);
+
+        processed[i] = true;
+        --remaining;
+        madeProgress = true;
     }
+
+    if (!madeProgress)
+        throw std::runtime_error("Unresolved station connections");
+}
+
+if (positioned.size() != components.size())
+    throw std::runtime_error("Disconnected station components");
 
     // Generate cylindrical components
     for (const auto& entry : components)
@@ -858,7 +898,319 @@ namespace
     return uploadIndexedMesh(vertices, indices);
 }
 
+    Mesh createISSInspiredStationMesh()
+{
+    std::vector<float> vertices;
+    std::vector<unsigned int> indices;
 
+    // =====================================
+    // Cylinder between two arbitrary points
+    // =====================================
+
+    auto addTube = [&](
+        const glm::vec3& start,
+        const glm::vec3& end,
+        float frontRadius,
+        float backRadius,
+        int segments = 48,
+        int rings = 8)
+    {
+        glm::vec3 direction = end - start;
+        float length = glm::length(direction);
+
+        if (length < 0.0001f)
+            return;
+
+        glm::vec3 zAxis = direction / length;
+
+        glm::vec3 reference =
+            std::abs(zAxis.y) > 0.99f
+                ? glm::vec3(1, 0, 0)
+                : glm::vec3(0, 1, 0);
+
+        glm::vec3 xAxis =
+            glm::normalize(glm::cross(reference, zAxis));
+
+        glm::vec3 yAxis = glm::cross(zAxis, xAxis);
+
+        glm::mat4 transform(1.0f);
+
+        transform[0] = glm::vec4(xAxis, 0.0f);
+        transform[1] = glm::vec4(yAxis, 0.0f);
+        transform[2] = glm::vec4(zAxis, 0.0f);
+        transform[3] = glm::vec4((start + end) * 0.5f, 1.0f);
+
+        addIndexedCylinderTriangles(
+            vertices, indices,
+            frontRadius, backRadius,
+            length, segments, rings,
+            transform
+        );
+    };
+
+    // =====================================
+    // Structural beam
+    // =====================================
+
+    auto addBeam = [&](
+        const glm::vec3& start,
+        const glm::vec3& end,
+        float radius = 0.06f)
+    {
+        addTube(start, end, radius, radius, 8, 2);
+    };
+
+    // =====================================
+    // Rectangular panel with perimeter frame
+    // =====================================
+
+    auto addPanel = [&](
+        float x, float y, float z,
+        float width, float length,
+        int columns, int rows)
+    {
+        glm::mat4 transform(1.0f);
+        transform[3] = glm::vec4(x, y, z, 1.0f);
+
+        addIndexedRectangleTriangles(
+            vertices, indices,
+            width, length,
+            columns, rows,
+            transform
+        );
+
+        float hw = width * 0.5f;
+        float hl = length * 0.5f;
+
+        glm::vec3 a(x - hw, y, z - hl);
+        glm::vec3 b(x + hw, y, z - hl);
+        glm::vec3 c(x + hw, y, z + hl);
+        glm::vec3 d(x - hw, y, z + hl);
+
+        addBeam(a, b, 0.035f);
+        addBeam(b, c, 0.035f);
+        addBeam(c, d, 0.035f);
+        addBeam(d, a, 0.035f);
+    };
+
+    // =====================================
+    // Central pressurized module
+    // =====================================
+
+    addTube(
+        {0, 0, -2.5f},
+        {0, 0,  2.5f},
+        1.5f, 1.5f, 48, 24
+    );
+
+    const float signs[] = {-1.0f, 1.0f};
+
+    // =====================================
+    // Forward and aft laboratory modules
+    // =====================================
+
+    for (float s : signs)
+    {
+        // Core endcone
+        addTube({0, 0, s * 2.5f},
+                {0, 0, s * 3.1f},
+                1.5f, 0.75f);
+
+        // Connecting collar
+        addTube({0, 0, s * 3.1f},
+                {0, 0, s * 3.4f},
+                0.75f, 0.75f);
+
+        // Laboratory adapter
+        addTube({0, 0, s * 3.4f},
+                {0, 0, s * 4.0f},
+                0.75f, 1.2f);
+
+        // Laboratory body
+        addTube({0, 0, s * 4.0f},
+                {0, 0, s * 7.5f},
+                1.2f, 1.2f, 48, 16);
+
+        // Outer endcone
+        addTube({0, 0, s * 7.5f},
+                {0, 0, s * 8.1f},
+                1.2f, 0.55f);
+
+        // Docking collar
+        addTube({0, 0, s * 8.1f},
+                {0, 0, s * 8.5f},
+                0.55f, 0.55f);
+
+        // Docking flange
+        glm::mat4 flangeTransform(1.0f);
+
+        flangeTransform[0][0] = s;
+        flangeTransform[2][2] = s;
+
+        flangeTransform[3] =
+            glm::vec4(0, 0, s * 8.5f, 1);
+
+        addIndexedAnnulusTriangles(
+            vertices, indices,
+            0.30f, 0.55f, 48,
+            flangeTransform
+        );
+
+        // External reinforcement rings
+        for (int i = 0; i < 4; ++i)
+        {
+            float z = 4.3f + i * 0.8f;
+
+            addTube({0, 0, s * z},
+                    {0, 0, s * (z + 0.10f)},
+                    1.26f, 1.26f, 48, 2);
+        }
+    }
+
+    // =====================================
+    // Perpendicular laboratory modules
+    // =====================================
+
+    float insertion = calculateInsertionDepth(1.5f, 0.7f);
+    float startX = 1.5f - insertion;
+
+    for (float s : signs)
+    {
+        addTube({s * startX, 0, -1.0f},
+                {s * 2.1f,   0, -1.0f},
+                0.7f, 0.45f);
+
+        addTube({s * 2.1f, 0, -1.0f},
+                {s * 2.7f, 0, -1.0f},
+                0.45f, 0.9f);
+
+        addTube({s * 2.7f, 0, -1.0f},
+                {s * 4.8f, 0, -1.0f},
+                0.9f, 0.9f, 48, 12);
+
+        addTube({s * 4.8f, 0, -1.0f},
+                {s * 5.3f, 0, -1.0f},
+                0.9f, 0.35f);
+    }
+
+    // =====================================
+    // Main structural truss
+    // =====================================
+
+    constexpr float trussHalfLength = 12.0f;
+    constexpr int bays = 12;
+    constexpr float bayLength = 2.0f;
+
+    const glm::vec3 corners[4]
+    {
+        {0, 1.75f, -0.45f},
+        {0, 2.65f, -0.45f},
+        {0, 2.65f,  0.45f},
+        {0, 1.75f,  0.45f}
+    };
+
+    // Four longitudinal rails
+    for (int j = 0; j < 4; ++j)
+    {
+        addBeam(
+            corners[j] + glm::vec3(-trussHalfLength, 0, 0),
+            corners[j] + glm::vec3( trussHalfLength, 0, 0),
+            0.08f
+        );
+    }
+
+    // Square frames and diagonal braces
+    for (int i = 0; i <= bays; ++i)
+    {
+        float x = -trussHalfLength + i * bayLength;
+
+        for (int j = 0; j < 4; ++j)
+        {
+            int next = (j + 1) % 4;
+
+            glm::vec3 a = corners[j] + glm::vec3(x, 0, 0);
+            glm::vec3 b = corners[next] + glm::vec3(x, 0, 0);
+
+            addBeam(a, b);
+
+            if (i < bays)
+            {
+                glm::vec3 offset(bayLength, 0, 0);
+
+                if (i % 2 == 0)
+                    addBeam(a, b + offset);
+                else
+                    addBeam(b, a + offset);
+            }
+        }
+    }
+
+    // Connect truss to central module
+    for (float s : signs)
+    {
+        addBeam({s * 0.6f, 1.2f, -0.45f},
+                {s * 0.6f, 1.75f, -0.45f}, 0.12f);
+
+        addBeam({s * 0.6f, 1.2f, 0.45f},
+                {s * 0.6f, 1.75f, 0.45f}, 0.12f);
+    }
+
+    // =====================================
+    // Eight solar array wings
+    // =====================================
+
+    const float solarMounts[]
+    {
+        -10.5f, -6.5f, 6.5f, 10.5f
+    };
+
+    for (float x : solarMounts)
+    {
+        for (float s : signs)
+        {
+            // Mounting bracket
+            addBeam({x, 1.75f, s * 0.45f},
+                    {x, 2.65f, s * 0.45f}, 0.10f);
+
+            // Central mast
+            addBeam({x, 2.2f, s * 0.45f},
+                    {x, 2.2f, s * 7.9f}, 0.10f);
+
+            // Solar blanket
+            addPanel(
+                x, 2.2f, s * 4.4f,
+                2.2f, 7.0f,
+                12, 32
+            );
+        }
+    }
+
+    // =====================================
+    // Four thermal radiators
+    // =====================================
+
+    for (float sx : signs)
+    {
+        for (float sz : signs)
+        {
+            float x = sx * 3.2f;
+
+            addBeam({x, 1.75f, sz * 0.45f},
+                    {x, 2.65f, sz * 0.45f}, 0.08f);
+
+            addBeam({x, 2.2f, sz * 0.45f},
+                    {x, 2.2f, sz * 1.8f}, 0.08f);
+
+            addPanel(
+                x, 2.2f, sz * 1.8f,
+                1.4f, 2.2f,
+                4, 12
+            );
+        }
+    }
+
+    return uploadIndexedMesh(vertices, indices);
+}
 
     Mesh createCylinderTriangleMesh(
         float frontRadius,
@@ -882,10 +1234,6 @@ namespace
 
         return uploadIndexedMesh(vertices, indices);
     }
-
-
-
-
 
 
 // =====================================

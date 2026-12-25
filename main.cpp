@@ -69,7 +69,7 @@ glm::quat cameraOrientation = glm::angleAxis(
     glm::vec3(1.0f, 0.0f, 0.0f)
 );
 
-float cameraDistance = 12.0f;
+float cameraDistance = 30.0f;
 
 
 
@@ -92,14 +92,16 @@ int main()
     Mesh cylinderMesh = createCylinderLineMesh();
     //Mesh stationMesh = createSpaceStationLineMesh();
 
-    Mesh stationMesh = createSpaceStationTriangleMesh();
+    //Mesh stationMesh = createSpaceStationTriangleMesh();
+    Mesh stationMesh = createISSInspiredStationMesh();
+
 
     Spacecraft ship;
     ship.position = glm::vec3(0.0f, 0.0f, 0.0f);        // initialize the ship's position;
     //ship.rotation = glm::vec3(0.0f, glm::radians(25.0f), 0.0f);
 
     Spacestation station;
-    station.position = glm::vec3(0.0f, 0.0f, -5.0f);
+    station.position = glm::vec3(0.0f, 0.0f, -15.0f);
 
     float lastFrame = 0.0f;
 
@@ -233,7 +235,7 @@ glm::mat4 createProjectionMatrix(GLFWwindow* window)
         ? static_cast<float>(width) / height
         : 1.0f;
 
-    float halfHeight = 5.5f;
+    float halfHeight = 17.0f;
     float halfWidth = halfHeight * aspect;
 
     return glm::ortho(
