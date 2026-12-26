@@ -15,11 +15,11 @@ The project explores real-time 3D rendering, spatial transformations, spacecraft
 
 This is an ongoing personal project driven by my interest in C++ programming, computer graphics, mathematics, and simulation software.
 
-Keyboard controls allow the user to maneuver a cone-shaped spacecraft as it approaches a docking station. Future development will include a 3D space station model with a circular docking port.
+Keyboard controls allow the user to maneuver a cone-shaped spacecraft as it approaches a docking station.
 
 The simulator will support both manual and automated docking, allowing users to control spacecraft alignment and maneuvering directly or rely on automated guidance and control algorithms.
 
-<img src="images/image1.png" alt="DockingSIM Screenshot" width="800"/>
+<img src="images/image2.png" alt="DockingSIM Screenshot" width="800"/>
 
 ## Platform Compatibility
 
