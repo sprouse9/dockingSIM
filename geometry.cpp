@@ -1031,15 +1031,22 @@ if (positioned.size() != components.size())
                 {0, 0, s * 7.5f},
                 1.2f, 1.2f, 48, 16);
 
+
+
+
+        constexpr float portOuterRadius = 0.35f;
+        constexpr float portInnerRadius = 0.30f;
+        constexpr float hatchRecess = 0.10f;
+
         // Outer endcone
         addTube({0, 0, s * 7.5f},
                 {0, 0, s * 8.1f},
-                1.2f, 0.55f);
+                1.2f, portOuterRadius);
 
         // Docking collar
         addTube({0, 0, s * 8.1f},
                 {0, 0, s * 8.5f},
-                0.55f, 0.55f);
+                portOuterRadius, portOuterRadius);
 
         // Docking flange
         glm::mat4 flangeTransform(1.0f);
@@ -1052,9 +1059,31 @@ if (positioned.size() != components.size())
 
         addIndexedAnnulusTriangles(
             vertices, indices,
-            0.30f, 0.55f, 48,
+            portInnerRadius,
+            portOuterRadius,
+            48,
             flangeTransform
         );
+
+        // Recessed docking hatch
+        glm::mat4 hatchTransform = glm::translate(
+            flangeTransform,
+            glm::vec3(0.0f, 0.0f, -hatchRecess)
+        );
+
+        addIndexedAnnulusTriangles(
+            vertices, indices,
+            0.0f,
+            portInnerRadius,
+            48,
+            hatchTransform
+        );
+
+
+
+
+
+
 
         // External reinforcement rings
         for (int i = 0; i < 4; ++i)
@@ -1626,11 +1655,11 @@ for (int i = 0; i < wingCount; ++i)
 
 constexpr CylinderSpec dockingCollar
 {
-    0.55f,               // Front radius
-    capsule.frontRadius, // Back radius
-    0.20f,               // Length
-    64,                  // Segments
-    4                    // Rings
+    capsule.frontRadius,
+    capsule.frontRadius,
+    0.20f,
+    64,
+    4
 };
 
 constexpr float dockingInnerRadius = 0.30f;
@@ -1677,6 +1706,31 @@ addIndexedAnnulusTriangles(
     dockingCollar.segments,
     dockingRingTransform
 );
+
+
+// =====================================
+// Recessed docking hatch
+// =====================================
+
+constexpr float hatchRecess = 0.10f;
+
+glm::mat4 hatchTransform = glm::translate(
+    dockingRingTransform,
+    glm::vec3(0.0f, 0.0f, -hatchRecess)
+);
+
+addIndexedAnnulusTriangles(
+    vertices,
+    indices,
+    0.0f,                // Inner radius
+    dockingInnerRadius,  // Outer radius
+    dockingCollar.segments,
+    hatchTransform
+);
+
+
+
+
 
 
 

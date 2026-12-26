@@ -63,6 +63,8 @@ void renderMesh(
 
 void renderTelemetryWindow(const Spacecraft& ship);
 
+glm::mat4 createDockingViewMatrix(const Spacecraft& ship);
+glm::mat4 createDockingProjectionMatrix(GLFWwindow* window);
 
 glm::quat cameraOrientation = glm::angleAxis(
     glm::radians(-90.0f),
@@ -71,7 +73,7 @@ glm::quat cameraOrientation = glm::angleAxis(
 
 float cameraDistance = 30.0f;
 
-
+bool dockingCamera = false;
 
 int main()
 {
@@ -106,8 +108,29 @@ int main()
     station.position = glm::vec3(0.0f, 0.0f, -15.0f);
 
     float lastFrame = 0.0f;
-
     bool wireframe = false;
+
+
+
+    // Beginner mode initial configuration
+
+    constexpr float initialDockingDistance = 10.0f;
+    constexpr float stationPortZ = 8.5f;
+    constexpr float shipPortZ = -0.95f;
+
+    ship.rotation = glm::vec3(0.0f);
+    station.rotation = glm::vec3(0.0f);
+
+    ship.velocity = glm::vec3(0.0f);
+    ship.angularVelocity = glm::vec3(0.0f);
+
+    ship.position = station.position + glm::vec3(
+        0.0f,
+        0.0f,
+        stationPortZ + initialDockingDistance - shipPortZ
+    );
+
+
 
     // -------------------------
     // ImGui setup
@@ -149,8 +172,15 @@ int main()
         glClearColor(0.10f, 0.12f, 0.15f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        glm::mat4 view = createViewMatrix(station.position);
-        glm::mat4 projection = createProjectionMatrix(window);
+        //glm::mat4 view = createViewMatrix(station.position);
+        //glm::mat4 projection = createProjectionMatrix(window);
+        glm::mat4 view = dockingCamera
+            ? createDockingViewMatrix(ship)
+            : createViewMatrix(station.position);
+
+        glm::mat4 projection = dockingCamera
+            ? createDockingProjectionMatrix(window)
+            : createProjectionMatrix(window);
 
         // Select shader based on rendering mode
         Shader& sceneShader = wireframe ? shader : lightingShader;
@@ -174,6 +204,16 @@ int main()
         );
 
         // Render spacecraft
+        if (!dockingCamera)
+       {
+            renderMesh(
+                sceneShader,
+                cylinderMesh,
+                ship.position,
+                ship.rotation
+            );
+        }
+
         renderMesh(
             sceneShader,
             cylinderMesh,
@@ -198,8 +238,10 @@ int main()
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+
         ImGui::Begin("Rendering");
-        ImGui::Checkbox("Wireframe", &wireframe);
+            ImGui::Checkbox("Wireframe", &wireframe);
+            ImGui::Checkbox("Docking Camera", &dockingCamera);
         ImGui::End();
 
         renderTelemetryWindow(ship);
@@ -221,6 +263,54 @@ int main()
     glfwTerminate();
     return 0;
 }
+
+
+glm::mat4 createDockingProjectionMatrix(GLFWwindow* window)
+{
+    int width, height;
+    glfwGetFramebufferSize(window, &width, &height);
+
+    float aspect = static_cast<float>(width) /
+                   static_cast<float>(height > 0 ? height : 1);
+
+    return glm::perspective(
+        glm::radians(60.0f),
+        aspect,
+        0.01f,
+        200.0f
+    );
+}
+
+glm::mat4 createDockingViewMatrix(const Spacecraft& ship)
+{
+    glm::mat4 transform(1.0f);
+
+    transform = glm::translate(transform, ship.position);
+
+    transform = glm::rotate(transform, ship.rotation.x,
+                            glm::vec3(1, 0, 0));
+
+    transform = glm::rotate(transform, ship.rotation.y,
+                            glm::vec3(0, 1, 0));
+
+    transform = glm::rotate(transform, ship.rotation.z,
+                            glm::vec3(0, 0, 1));
+
+    glm::vec3 eye = glm::vec3(
+        transform * glm::vec4(0, 0, -0.20f, 1)
+    );
+
+    glm::vec3 forward = glm::vec3(
+        transform * glm::vec4(0, 0, -1, 0)
+    );
+
+    glm::vec3 up = glm::vec3(
+        transform * glm::vec4(0, 1, 0, 0)
+    );
+
+    return glm::lookAt(eye, eye + forward, up);
+}
+
 
 glm::mat4 createViewMatrix(const glm::vec3& stationPosition)
 {
