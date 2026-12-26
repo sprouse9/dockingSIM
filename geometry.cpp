@@ -1455,6 +1455,236 @@ Mesh createSpaceStationLineMesh()
 }
 
 
+Mesh createSpacecraftTriangleMesh()
+{
+    std::vector<float> vertices;
+    std::vector<unsigned int> indices;
+
+    constexpr CylinderSpec capsule
+    {
+        0.35f,  // Front radius
+        0.95f,  // Back radius
+        1.5f,   // Length
+        64,     // Segments
+        12      // Rings
+    };
+
+    glm::mat4 capsuleTransform(1.0f);
+
+    addIndexedCylinderTriangles(
+        vertices,
+        indices,
+        capsule,
+        capsuleTransform
+    );
+
+    // =====================================
+    // Service module
+    // =====================================
+
+    constexpr CylinderSpec serviceModule
+    {
+        capsule.backRadius,  // Front radius
+        capsule.backRadius,  // Back radius
+        1.8f,                // Length
+        64,                  // Segments
+        12                   // Rings
+    };
+
+    Socket capsuleAft = getCylinderSocket(
+        capsule,
+        SocketName::AFT
+    );
+
+    Socket serviceModuleFwd = getCylinderSocket(
+        serviceModule,
+        SocketName::FWD
+    );
+
+    glm::mat4 serviceModuleTransform = alignSockets(
+        capsuleTransform,
+        capsuleAft,
+        serviceModuleFwd
+    );
+
+    addIndexedCylinderTriangles(
+        vertices,
+        indices,
+        serviceModule,
+        serviceModuleTransform
+    );
+
+
+// =====================================
+// Main engine nozzle
+// =====================================
+
+constexpr CylinderSpec nozzle
+{
+    0.22f,  // Mounting radius
+    0.45f,  // Exhaust radius
+    0.65f,  // Length
+    64,     // Segments
+    8       // Rings
+};
+
+Socket serviceModuleAft = getCylinderSocket(
+    serviceModule,
+    SocketName::AFT
+);
+
+// Cap the service module with an annulus
+glm::mat4 aftCapTransform =
+    serviceModuleTransform *
+    createSocketTransform(serviceModuleAft);
+
+addIndexedAnnulusTriangles(
+    vertices,
+    indices,
+    nozzle.frontRadius,
+    serviceModule.backRadius,
+    serviceModule.segments,
+    aftCapTransform
+);
+
+// Attach the engine nozzle
+Socket nozzleFwd = getCylinderSocket(
+    nozzle,
+    SocketName::FWD
+);
+
+glm::mat4 nozzleTransform = alignSockets(
+    serviceModuleTransform,
+    serviceModuleAft,
+    nozzleFwd
+);
+
+addIndexedCylinderTriangles(
+    vertices,
+    indices,
+    nozzle,
+    nozzleTransform
+);
+
+// =====================================
+// Solar array wings
+// =====================================
+
+constexpr float panelWidth = 2.5f;
+constexpr float panelLength = 1.2f;
+
+constexpr int wingCount = 4;
+
+for (int i = 0; i < wingCount; ++i)
+{
+    float angle = glm::radians(90.0f * i);
+
+    glm::mat4 panelTransform = serviceModuleTransform;
+
+    // Rotate around the service module's Z-axis
+    panelTransform = glm::rotate(
+        panelTransform,
+        angle,
+        glm::vec3(0.0f, 0.0f, 1.0f)
+    );
+
+    // Move the panel outward from the cylinder
+    panelTransform = glm::translate(
+        panelTransform,
+        glm::vec3(
+            serviceModule.frontRadius + panelWidth * 0.5f,
+            0.0f,
+            0.0f
+        )
+    );
+
+    // Rotate the panel around its own longitudinal axis
+    panelTransform = glm::rotate(
+        panelTransform,
+        glm::radians(-90.0f),
+        glm::vec3(1.0f, 0.0f, 0.0f)
+    );
+
+    
+    addIndexedRectangleTriangles(
+        vertices,
+        indices,
+        panelWidth,
+        panelLength,
+        24,     // Columns
+        12,     // Rows
+        panelTransform
+    );
+}
+
+
+
+
+// =====================================
+// Forward docking collar
+// =====================================
+
+constexpr CylinderSpec dockingCollar
+{
+    0.55f,               // Front radius
+    capsule.frontRadius, // Back radius
+    0.20f,               // Length
+    64,                  // Segments
+    4                    // Rings
+};
+
+constexpr float dockingInnerRadius = 0.30f;
+
+Socket capsuleFwd = getCylinderSocket(
+    capsule,
+    SocketName::FWD
+);
+
+Socket collarAft = getCylinderSocket(
+    dockingCollar,
+    SocketName::AFT
+);
+
+glm::mat4 collarTransform = alignSockets(
+    capsuleTransform,
+    capsuleFwd,
+    collarAft
+);
+
+addIndexedCylinderTriangles(
+    vertices,
+    indices,
+    dockingCollar,
+    collarTransform
+);
+
+
+
+Socket collarFwd = getCylinderSocket(
+    dockingCollar,
+    SocketName::FWD
+);
+
+glm::mat4 dockingRingTransform =
+    collarTransform *
+    createSocketTransform(collarFwd);
+
+addIndexedAnnulusTriangles(
+    vertices,
+    indices,
+    dockingInnerRadius,
+    dockingCollar.frontRadius,
+    dockingCollar.segments,
+    dockingRingTransform
+);
+
+
+
+    return uploadIndexedMesh(vertices, indices);
+}
+
+
+
 // =====================================
 // Mesh cleanup
 // =====================================

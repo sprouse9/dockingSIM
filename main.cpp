@@ -89,10 +89,12 @@ int main()
     Shader lightingShader("shaders/lighting.vert", "shaders/lighting.frag"
 );
 
-    Mesh cylinderMesh = createCylinderLineMesh();
+    //Mesh cylinderMesh = createCylinderLineMesh();
     //Mesh stationMesh = createSpaceStationLineMesh();
 
     //Mesh stationMesh = createSpaceStationTriangleMesh();
+    
+    Mesh cylinderMesh = createSpacecraftTriangleMesh();
     Mesh stationMesh = createISSInspiredStationMesh();
 
 
@@ -150,24 +152,20 @@ int main()
         glm::mat4 view = createViewMatrix(station.position);
         glm::mat4 projection = createProjectionMatrix(window);
 
-        // Render spacecraft using original shader
-        shader.use();
-        
-        shader.setMat4("view", view);
-        shader.setMat4("projection", projection);
+        // Select shader based on rendering mode
+        Shader& sceneShader = wireframe ? shader : lightingShader;
 
-        renderMesh(shader, cylinderMesh, ship.position, ship.rotation);
+        sceneShader.use();
 
-        // select station shader
-        Shader& stationShader = wireframe ? shader : lightingShader;
+        sceneShader.setMat4("view", view);
+        sceneShader.setMat4("projection", projection);
 
-        stationShader.use();
-        stationShader.setMat4("view", view);
-        stationShader.setMat4("projection", projection);
-
-        if(!wireframe)
+        if (!wireframe)
         {
-            stationShader.setVec3("lightDirection", glm::vec3(1.0f, 2.0f, 3.0f));
+            sceneShader.setVec3(
+                "lightDirection",
+                glm::vec3(-1.0f, 2.0f, -3.0f)
+            );
         }
 
         glPolygonMode(
@@ -175,9 +173,23 @@ int main()
             wireframe ? GL_LINE : GL_FILL
         );
 
+        // Render spacecraft
+        renderMesh(
+            sceneShader,
+            cylinderMesh,
+            ship.position,
+            ship.rotation
+        );
 
-        renderMesh(stationShader, stationMesh, station.position, station.rotation);
+        // Render space station
+        renderMesh(
+            sceneShader,
+            stationMesh,
+            station.position,
+            station.rotation
+        );
 
+        // Restore fill mode before rendering ImGui
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
         // -------------------------

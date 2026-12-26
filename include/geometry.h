@@ -18,3 +18,4 @@ Mesh createCylinderTriangleMesh(
 
 Mesh createSpaceStationTriangleMesh();
 
+Mesh createSpacecraftTriangleMesh();
