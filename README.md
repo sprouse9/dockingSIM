@@ -1,5 +1,6 @@
-
 # DockingSIM
+
+<img src="images/solid.png" alt="DockingSIM Screenshot" width="800"/>
 
 DockingSIM is an interactive 3D spacecraft docking simulator developed using:
 
@@ -13,13 +14,37 @@ DockingSIM is an interactive 3D spacecraft docking simulator developed using:
 
 The project explores real-time 3D rendering, spatial transformations, spacecraft maneuvering, thruster-based controls, and docking alignment. An interactive graphical interface provides control over spacecraft movement and displays simulation data in real time.
 
+<img src="images/wireframe.png" alt="DockingSIM Screenshot"/>
+
 This is an ongoing personal project driven by my interest in C++ programming, computer graphics, mathematics, and simulation software.
 
 Keyboard controls allow the user to maneuver a cone-shaped spacecraft as it approaches a docking station.
 
 The simulator will support both manual and automated docking, allowing users to control spacecraft alignment and maneuvering directly or rely on automated guidance and control algorithms.
 
-<img src="images/image2.png" alt="DockingSIM Screenshot" width="800"/>
+A CAD-like wireframe view and rotation option is available for inspection purposes while designing the spacestation.
+
+
+
+## Docking Feature
+
+<img src="images/docking.png" alt="DockingSIM Screenshot"/>
+
+
+
+## Initial primitives and testing in early development stages
+
+<img src="images/early stages.png" alt="DockingSIM Screenshot" width="400"/>
+<img src="images/early stages2.png" alt="DockingSIM Screenshot" width="400"/>
+
+The spacestation was designed using cylinder and rectangle primitives interconnected using slots. 
+Each primitive has FWD, AFT, STBD, PORT properties. This allows us to "attach" each spacestation part correctly.
+
+
+
+
+
+
 
 ## Platform Compatibility
 

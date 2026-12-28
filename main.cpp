@@ -39,8 +39,8 @@
     CMake will retrieve them again during configuration.
 */
 
-constexpr unsigned int SCR_WIDTH  = 1200;
-constexpr unsigned int SCR_HEIGHT = 800;
+constexpr unsigned int SCR_WIDTH  = 800;
+constexpr unsigned int SCR_HEIGHT = 600;
 
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
@@ -297,7 +297,7 @@ glm::mat4 createDockingViewMatrix(const Spacecraft& ship)
                             glm::vec3(0, 0, 1));
 
     glm::vec3 eye = glm::vec3(
-        transform * glm::vec4(0, 0, -0.20f, 1)
+        transform * glm::vec4(0, 0, -0.87f, 1)
     );
 
     glm::vec3 forward = glm::vec3(
